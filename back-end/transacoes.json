@@ -1,0 +1,20 @@
+[
+  {
+    "id": "1781998472402",
+    "clienteId": "1781998373567",
+    "clienteNome": "João Augusto",
+    "tipo": "Recarga",
+    "valor": 150,
+    "descricao": "transporte",
+    "data": "20/06/2026"
+  },
+  {
+    "id": "1781998561626",
+    "clienteId": "1781998373567",
+    "clienteNome": "João Augusto",
+    "tipo": "Pagamento",
+    "valor": 50,
+    "descricao": "almoço",
+    "data": "20/06/2026"
+  }
+]

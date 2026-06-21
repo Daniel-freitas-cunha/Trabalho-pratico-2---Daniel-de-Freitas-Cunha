@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>VeloPay — Movimentações Financeiras</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-info" href="index.html">VeloPay</a>
+            <div class="navbar-nav">
+                <a class="nav-link" href="index.html">Dashboard</a>
+                <a class="nav-link" href="clientes.html">Clientes</a>
+                <a class="nav-link active" href="transacoes.html">Recargas e Pagamentos</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card p-3 shadow-sm border-0 rounded-3">
+                    <h5 class="fw-bold mb-3">Nova Operação</h5>
+                    <form id="form-transacao">
+                        <div class="mb-3">
+                            <label class="form-label">Selecione o Cliente</label>
+                            <select id="select-cliente" class="form-select" required></select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Tipo</label>
+                            <select id="tipo" class="form-select" required>
+                                <option value="Recarga">Recarga (+)</option>
+                                <option value="Pagamento">Pagamento (-)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Valor (R$)</label>
+                            <input type="number" id="valor" step="0.01" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Descrição / Motivo</label>
+                            <input type="text" id="descricao" class="form-control" placeholder="Ex: Depósito, Almoço..." required>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">Processar Operação</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="card p-3 shadow-sm mb-3 border-0 rounded-3">
+                    <h6 class="fw-bold text-secondary mb-2">Filtros do Histórico</h6>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <select id="filtro-tipo" class="form-select" onchange="filtrarHistorico()">
+                                <option value="">Todos os Tipos</option>
+                                <option value="Recarga">Apenas Recargas</option>
+                                <option value="Pagamento">Apenas Pagamentos</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <input type="text" id="filtro-desc" class="form-control" placeholder="Filtrar por descrição..." oninput="filtrarHistorico()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded p-3 shadow-sm border-0">
+                    <h6 class="fw-bold mb-3 text-dark">Histórico de Transações Processadas</h6>
+                    <div class="list-group list-group-flush" id="extrato"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        let cacheTransacoes = [];
+
+        async function inicializar() {
+            try {
+                const clientes = await api.buscarClientes();
+                const select = document.getElementById('select-cliente');
+                select.innerHTML = '<option value="">Escolha...</option>';
+                clientes.forEach(c => {
+                    select.innerHTML += `<option value="${c.id}">${c.nome} (Saldo: R$ ${c.saldo.toFixed(2)})</option>`;
+                });
+
+                cacheTransacoes = await api.buscarTransacoes();
+                filtrarHistorico();
+            } catch (error) {
+                console.error("Erro ao inicializar:", error);
+            }
+        }
+
+        function filtrarHistorico() {
+            const fTipo = document.getElementById('filtro-tipo').value;
+            const fDesc = document.getElementById('filtro-desc').value.toLowerCase();
+            const container = document.getElementById('extrato');
+            container.innerHTML = '';
+
+            const filtradas = cacheTransacoes.filter(t => 
+                (fTipo === '' || t.tipo === fTipo) && t.descricao.toLowerCase().includes(fDesc)
+            );
+
+            filtradas.forEach(t => {
+                const corBadge = t.tipo === 'Recarga' ? 'bg-success' : 'bg-danger';
+                const sinal = t.tipo === 'Recarga' ? '+' : '-';
+                container.innerHTML += `
+                    <div class="list-group-item d-flex justify-content-between align-items-center bg-transparent px-0">
+                        <div>
+                            <strong class="text-dark">${t.clienteNome}</strong> - <span class="text-secondary">${t.descricao}</span><br>
+                            <small class="text-muted">${t.data}</small>
+                        </div>
+                        <span class="badge ${corBadge} px-3 py-2 rounded-pill">${sinal} R$ ${t.valor.toFixed(2)}</span>
+                    </div>
+                `;
+            });
+        }
+
+        document.getElementById('form-transacao').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const transacao = {
+                clienteId: document.getElementById('select-cliente').value,
+                tipo: document.getElementById('tipo').value,
+                valor: document.getElementById('valor').value,
+                descricao: document.getElementById('descricao').value
+            };
+
+            try {
+                const r = await api.realizarTransacao(transacao);
+                if (!r.ok) {
+                    const erro = await r.json();
+                    alert(erro.erro);
+                } else {
+                    alert("Operação financeira realizada com sucesso!");
+                    document.getElementById('form-transacao').reset();
+                    inicializar();
+                }
+            } catch (error) {
+                alert("Erro ao conectar com o servidor.");
+            }
+        });
+
+        window.onload = inicializar;
+    </script>
+</body>
+</html>
